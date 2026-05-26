@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Type 2 Agent Detection — Strategy & PRD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── Design tokens ────────────────────────────────────────────── */
+:root {
+  --navy:          #1e3a5f;
+  --navy-light:    #2d5a8e;
+  --indigo:        #4338ca;
+  --indigo-light:  #818cf8;
+  --indigo-pale:   #eef2ff;
+  --slate:         #64748b;
+  --slate-light:   #94a3b8;
+  --text:          #1e293b;
+  --text-muted:    #64748b;
+  --bg:            #fafaf9;
+  --bg-sidebar:    #f8f9fb;
+  --border:        #e2e8f0;
+  --border-light:  #f1f5f9;
+  --blue-bg:       #eff6ff;
+  --blue-border:   #3b82f6;
+  --amber-bg:      #fffbeb;
+  --amber-border:  #f59e0b;
+  --green-bg:      #f0fdf4;
+  --green-border:  #22c55e;
+  --red-bg:        #fef2f2;
+  --red-border:    #ef4444;
+}
+
+/* ── Reset & base ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--text);
+  background: var(--bg);
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── Layout ───────────────────────────────────────────────────── */
+.sidebar {
+  width: 248px;
+  min-width: 248px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 0 2rem;
+}
+.main {
+  flex: 1;
+  max-width: 780px;
+  padding: 3rem 3.5rem 5rem;
+  min-width: 0;
+}
+
+/* ── Sidebar internals ────────────────────────────────────────── */
+.sidebar-brand {
+  padding: 0 1.5rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+.sidebar-brand .brand-mark {
+  font-family: 'Fraunces', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: -0.01em;
+}
+.sidebar-brand .brand-sub {
+  font-size: 0.72rem;
+  color: var(--slate-light);
+  margin-top: 2px;
+}
+.sidebar-meta {
+  padding: 0 1.5rem 1rem;
+  font-size: 0.7rem;
+  color: var(--slate-light);
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 0.75rem;
+}
+.sidebar-meta span { display: block; line-height: 1.8; }
+
+.sidebar-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--slate-light);
+  padding: 0 1.5rem;
+  margin-bottom: 0.4rem;
+}
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 1.5rem;
+  text-decoration: none;
+  font-size: 0.8rem;
+  color: var(--slate);
+  border-left: 2px solid transparent;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.sidebar nav a .nav-num {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--slate-light);
+  min-width: 20px;
+}
+.sidebar nav a:hover { color: var(--indigo); background: var(--indigo-pale); }
+.sidebar nav a.active {
+  color: var(--indigo);
+  border-left-color: var(--indigo);
+  background: var(--indigo-pale);
+  font-weight: 500;
+}
+.sidebar nav a.active .nav-num { color: var(--indigo); }
+
+/* ── Document header ──────────────────────────────────────────── */
+.doc-header {
+  margin-bottom: 3.5rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+}
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--slate);
+  margin-bottom: 1rem;
+}
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--amber-border);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.doc-title {
+  font-family: 'Fraunces', serif;
+  font-size: 2.65rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--navy);
+  letter-spacing: -0.02em;
+  margin-bottom: 0.6rem;
+}
+.doc-subtitle {
+  font-size: 1.05rem;
+  color: var(--slate);
+  margin-bottom: 1.5rem;
+}
+.doc-meta {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 0.4rem 2rem;
+  width: fit-content;
+}
+.doc-meta-item { font-size: 0.78rem; color: var(--slate); }
+.doc-meta-item strong { color: var(--text); display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1px; }
+
+/* ── Sections ─────────────────────────────────────────────────── */
+.section { margin-bottom: 4rem; scroll-margin-top: 2rem; }
+.section-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--indigo);
+  margin-bottom: 0.5rem;
+}
+.section-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: -0.015em;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, var(--indigo) 0%, transparent 100%) 1;
+}
+h3 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin: 1.75rem 0 0.6rem;
+}
+h4 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--slate);
+  margin: 1.25rem 0 0.4rem;
+}
+p { margin-bottom: 0.75rem; }
+ul, ol { padding-left: 1.4em; margin-bottom: 0.75rem; }
+li { margin-bottom: 0.25rem; }
+code {
+  font-family: 'Courier New', monospace;
+  font-size: 0.85em;
+  background: var(--border-light);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  color: var(--navy);
+}
+
+/* ── Tables ───────────────────────────────────────────────────── */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  margin: 1rem 0 1.5rem;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+thead th {
+  background: var(--navy);
+  color: #fff;
+  padding: 0.65rem 0.9rem;
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+thead th:first-child { border-radius: 6px 0 0 0; }
+thead th:last-child  { border-radius: 0 6px 0 0; }
+tbody td { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:nth-child(even) td { background: #f8fafc; }
+tbody tr:hover td { background: #f0f9ff; }
+.table-highlight td { background: var(--indigo-pale) !important; font-weight: 500; }
+
+/* ── Callout boxes ────────────────────────────────────────────── */
+.callout {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 7px;
+  border-left: 3px solid;
+  margin: 1rem 0;
+}
+.callout-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+.callout-body { flex: 1; }
+.callout-title { font-weight: 600; font-size: 0.88rem; margin-bottom: 0.2rem; }
+.callout.info    { background: var(--blue-bg);  border-color: var(--blue-border); }
+.callout.warning { background: var(--amber-bg); border-color: var(--amber-border); }
+.callout.success { background: var(--green-bg); border-color: var(--green-border); }
+.callout.danger  { background: var(--red-bg);   border-color: var(--red-border); }
+
+/* ── Contrast rows (NOT / ARE lists) ─────────────────────────── */
+.contrast-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 5px;
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+}
+.contrast-row.no  { background: var(--red-bg);   border-left: 2px solid var(--red-border); }
+.contrast-row.yes { background: var(--indigo-pale); border-left: 2px solid var(--indigo); }
+.contrast-row .icon { font-size: 1rem; flex-shrink: 0; }
+
+/* ── Scope box ───────────────────────────────────────────────── */
+.scope-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.scope-col { padding: 1.1rem 1.25rem; border-radius: 7px; }
+.scope-col.in  { background: var(--green-bg);  border: 1px solid var(--green-border); }
+.scope-col.out { background: var(--red-bg);    border: 1px solid var(--red-border); }
+.scope-col h4  { margin-top: 0; }
+.scope-col ul  { margin-bottom: 0; }
+
+/* ── Phase-flow cards ─────────────────────────────────────────── */
+.phase-flow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.phase-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--indigo);
+  border-radius: 7px;
+  padding: 0.75rem 0.8rem;
+}
+.phase-card.vision  { border-top-color: #7c3aed; }
+.phase-card .phase-num {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--slate-light);
+  margin-bottom: 3px;
+}
+.phase-card .phase-name {
+  font-family: 'Fraunces', serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 0.4rem;
+}
+.phase-card p { font-size: 0.78rem; color: var(--slate); margin: 0; line-height: 1.45; }
+.phase-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--slate);
+  margin: 1rem 0 0.4rem;
+}
+
+/* ── Signal tier cards ────────────────────────────────────────── */
+.tier-block { margin: 1.25rem 0; }
+.tier-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.tier-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.tier-badge.t1 { background: #fef9c3; color: #854d0e; }
+.tier-badge.t2 { background: var(--amber-bg); color: #92400e; }
+.tier-badge.t3 { background: var(--border-light); color: var(--slate); }
+.tier-title-text {
+  font-family: 'Fraunces', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+.signal-cards { display: flex; flex-direction: column; gap: 0.6rem; }
+.signal-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0.9rem 1rem;
+}
+.signal-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+}
+.signal-name { font-weight: 600; font-size: 0.92rem; color: var(--navy); }
+.signal-weight {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--indigo);
+  background: var(--indigo-pale);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.signal-desc { font-size: 0.85rem; color: var(--slate); margin-bottom: 0.35rem; }
+.signal-meta {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.75rem;
+}
+.signal-meta span { color: var(--slate-light); }
+.signal-meta span strong { color: var(--text); }
+
+/* ── Limitation items ─────────────────────────────────────────── */
+.limitation-list { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; }
+.limitation-item {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.9rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.lim-num {
+  min-width: 28px;
+  height: 28px;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #92400e;
+  flex-shrink: 0;
+}
+.lim-body { flex: 1; font-size: 0.86rem; }
+.lim-title { font-weight: 600; color: var(--navy); margin-bottom: 2px; }
+.lim-desc { color: var(--slate); line-height: 1.5; }
+.impact-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 7px;
+  border-radius: 20px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.impact-badge.high   { background: #fee2e2; color: #b91c1c; }
+.impact-badge.medium { background: var(--amber-bg); color: #92400e; }
+.impact-badge.low    { background: var(--border-light); color: var(--slate); }
+
+/* ── Pilot entity cards ───────────────────────────────────────── */
+.pilot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+.pilot-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--indigo);
+  border-radius: 7px;
+  padding: 1rem 1.1rem;
+}
+.pilot-card .entity-id {
+  font-family: 'Courier New', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--indigo);
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+.pilot-card .entity-name {
+  font-family: 'Fraunces', serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 0.5rem;
+}
+.pilot-card p { font-size: 0.83rem; color: var(--slate); margin: 0; }
+
+/* ── Confidence tier table rows ───────────────────────────────── */
+.conf-high td { background: #fee2e2 !important; }
+.conf-medium td { background: var(--amber-bg) !important; }
+.conf-low td { background: #fef9c3 !important; }
+
+/* ── Responsive ───────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  body { flex-direction: column; }
+  .sidebar {
+    width: 100%;
+    min-width: unset;
+    height: auto;
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 1rem 1.5rem;
+    overflow-x: auto;
+  }
+  .sidebar-brand, .sidebar-meta, .sidebar-label { display: none; }
+  .sidebar nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .sidebar nav a { padding: 0.3rem 0.7rem; border-radius: 20px; border-left: none; font-size: 0.75rem; }
+  .sidebar nav a.active { border-left: none; border: 1px solid var(--indigo); }
+  .main { padding: 2rem 1.5rem 4rem; }
+  .phase-flow { grid-template-columns: repeat(3, 1fr); }
+  .scope-box, .pilot-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-mark">Type 2 Agent Detection</div>
+    <div class="brand-sub">Strategy &amp; PRD · Pandora / DH</div>
+  </div>
+  <div class="sidebar-meta">
+    <span><strong>Status:</strong> Strategy · Feasibility Phase</span>
+    <span><strong>Scope:</strong> Web only</span>
+    <span><strong>Updated:</strong> 22 May 2026</span>
+  </div>
+  <div class="sidebar-label">Contents</div>
+  <nav id="toc">
+    <a href="#s01"><span class="nav-num">01</span>Executive Summary</a>
+    <a href="#s02"><span class="nav-num">02</span>Problem Statement</a>
+    <a href="#s03"><span class="nav-num">03</span>Scope &amp; Non-Goals</a>
+    <a href="#s04"><span class="nav-num">04</span>How Type 2 Agents Behave</a>
+    <a href="#s05"><span class="nav-num">05</span>Ideal Detection Model</a>
+    <a href="#s06"><span class="nav-num">06</span>Data Reality &amp; Gaps</a>
+    <a href="#s07"><span class="nav-num">07</span>Instrumentation Roadmap</a>
+    <a href="#s08"><span class="nav-num">08</span>Detection Approach (Today)</a>
+    <a href="#s09"><span class="nav-num">09</span>Pilot Plan</a>
+    <a href="#s10"><span class="nav-num">10</span>Validation &amp; Accuracy</a>
+  </nav>
+</aside>
+
+<main class="main">
+  <header class="doc-header">
+    <div class="status-badge"><span class="status-dot"></span> Strategy · Feasibility Phase · Doc Only</div>
+    <h1 class="doc-title">Type 2 Agent Detection<br>on Web</h1>
+    <p class="doc-subtitle">Measuring AI personal-assistant prevalence to inform product strategy — Pandora / Delivery Hero</p>
+    <div class="doc-meta">
+      <div class="doc-meta-item"><strong>Phase</strong>Strategy / Feasibility</div>
+      <div class="doc-meta-item"><strong>Scope</strong>Web · FP_SG · YS_TR</div>
+      <div class="doc-meta-item"><strong>Owner</strong>Data &amp; Analytics</div>
+      <div class="doc-meta-item"><strong>Updated</strong>22 May 2026</div>
+      <div class="doc-meta-item"><strong>Type</strong>Type 2 (Personal Assistants)</div>
+      <div class="doc-meta-item"><strong>Action</strong>Flag &amp; Monitor · No Blocking</div>
+    </div>
+  </header>
+
+<!-- §01 Executive Summary -->
+<section class="section" id="s01">
+  <div class="section-eyebrow">Section 01</div>
+  <h2 class="section-title">Executive Summary</h2>
+
+  <div class="callout info">
+    <span class="callout-icon">🤖</span>
+    <div class="callout-body">
+      <div class="callout-title">What this document is</div>
+      AI personal assistants can now place real food orders on behalf of real, consenting users. This document defines how to measure how prevalent that is — and what to do with the answer.
+    </div>
+  </div>
+
+  <ol style="margin: 1.25rem 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 0.6rem;">
+    <li><strong>The strategic question:</strong> If AI agents are placing a growing share of orders on our platform, our product may need to be redesigned for agent consumption — structured menus, deterministic affordances, agent-friendly APIs. We cannot make that decision without knowing the trend.</li>
+    <li><strong>Detection ceiling today:</strong> We can partially detect Type 2 agents using five behavioral signals in existing data (UA heuristics, handoff stall, per-user baseline deviation, inference pause rhythm, absence of human browsing). Full detection is not possible without additional instrumentation.</li>
+    <li><strong>Key gap:</strong> Our event stream has no <code>isTrusted</code> flag, no click coordinates, no mouse-movement data. These are the signals that would distinguish automation from human input at the event level with near-zero false-positive rate.</li>
+    <li><strong>Pilot:</strong> FP_SG (Singapore — highest expected agent prevalence) and YS_TR (Turkey, Yemeksepeti — web-heavy, high volume). Restaurants vertical only. No blocking; all flagged sessions go to an analysis queue.</li>
+    <li><strong>Single highest-ROI ask:</strong> Emit <code>isTrusted</code> on interaction events and click coordinates (<code>clientX</code>, <code>clientY</code>). These two additions close the largest detection gap and cover both browser-automation and OS-level vision agents.</li>
+  </ol>
+</section>
+
+<!-- §02 Problem Statement -->
+<section class="section" id="s02">
+  <div class="section-eyebrow">Section 02</div>
+  <h2 class="section-title">Problem Statement</h2>
+
+  <h3>Context</h3>
+  <p>AI personal assistants — tools like OpenAI Operator, browser-use, and Anthropic Computer Use — can now browse the web and place real food delivery orders on behalf of real, consenting users. These are not fraudsters or scrapers. They are legitimate customers whose agent is acting for them, with their explicit intent and payment method.</p>
+  <p>This makes Type 2 agents categorically different from Type 1 fraud (scrapers, mass account creation, incentive abuse). Type 1 actors have no legitimate purpose and should be blocked. Type 2 agents complete genuine transactions and should not be blocked — but we do need to understand them.</p>
+
+  <h3>The strategic question</h3>
+  <p>If AI agents place a growing share of orders on our platform, the answer changes what we should build:</p>
+  <div class="callout warning">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+      <div class="callout-title">The product strategy inflection point</div>
+      If 5% of orders come from agents today and 40% in two years, our app UX, API contracts, menu data structures, and interaction patterns may all need to be redesigned for agent consumption. An agent-native product looks different: structured menus, deterministic affordances, reliable state, no dark patterns. We cannot make that pivot without first knowing the trend.
+    </div>
+  </div>
+
+  <h3>What we are NOT doing</h3>
+  <div class="contrast-row no"><span class="icon">✗</span><span>Blocking agent traffic — these are real users exercising a legitimate channel</span></div>
+  <div class="contrast-row no"><span class="icon">✗</span><span>Treating agents as fraud — they place real orders with real payment intent</span></div>
+  <div class="contrast-row no"><span class="icon">✗</span><span>Building a precision classifier — recall matters more; we prefer to over-flag and study</span></div>
+
+  <h3>What we ARE doing</h3>
+  <div class="contrast-row yes"><span class="icon">✓</span><span>Measuring prevalence — what share of web sessions and orders show agent behavioral signatures today?</span></div>
+  <div class="contrast-row yes"><span class="icon">✓</span><span>Tracking the trend — is agent share growing? At what rate? Which markets lead?</span></div>
+  <div class="contrast-row yes"><span class="icon">✓</span><span>Informing a product strategy decision — should Pandora pivot toward agent-native design, and if so, when?</span></div>
+</section>
+
+<!-- §03 Scope & Non-Goals -->
+<section class="section" id="s03">
+  <div class="section-eyebrow">Section 03</div>
+  <h2 class="section-title">Scope &amp; Non-Goals</h2>
+
+  <div class="scope-box">
+    <div class="scope-col in">
+      <h4>In scope</h4>
+      <ul>
+        <li>Type 2 agents: AI personal assistants placing orders on behalf of consenting users</li>
+        <li>Web platform only (desktop and mobile web)</li>
+        <li>Pilot entities: <code>FP_SG</code> (Singapore) and <code>YS_TR</code> (Turkey, Yemeksepeti)</li>
+        <li>Restaurants vertical only in the pilot</li>
+        <li>Behavioral signals available in existing Perseus event log</li>
+        <li>Prevalence measurement and trend monitoring</li>
+        <li>Flagging sessions for analysis (no enforcement action)</li>
+      </ul>
+    </div>
+    <div class="scope-col out">
+      <h4>Out of scope</h4>
+      <ul>
+        <li><strong>Type 1 detection</strong> (scrapers, fraud, mass account creation) — handled by existing fraud team</li>
+        <li><strong>Blocking or rate-limiting</strong> any traffic</li>
+        <li><strong>Mobile app agents</strong> — mobile-app agent use deemed low-risk for now</li>
+        <li><strong>Production models or pipelines</strong> — this phase is strategy/feasibility, doc only</li>
+        <li><strong>Non-restaurants verticals</strong> in the pilot</li>
+        <li><strong>Real-time scoring</strong> — analysis queue only</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+      <div class="callout-title">Why web only?</div>
+      Mobile-app agents require exploiting native accessibility APIs or screen-reading, which raises the barrier significantly. The risk surface today is predominantly web. Mobile app scope can be revisited if usage patterns change.
+    </div>
+  </div>
+</section>
+
+<!-- §04 How Type 2 Agents Behave -->
+<section class="section" id="s04">
+  <div class="section-eyebrow">Section 04</div>
+  <h2 class="section-title">How Type 2 Agents Behave</h2>
+
+  <p>Two distinct agent architectures produce different behavioral signatures. Understanding them is prerequisite to understanding which signals can detect them.</p>
+
+  <h3>4a — Browser Automation (Playwright, Puppeteer, Selenium)</h3>
+  <p>These agents drive the browser programmatically via the DevTools Protocol. They issue commands directly to the DOM — no human input device involved.</p>
+
+  <div class="phase-label">Session phases — Browser Automation</div>
+  <div class="phase-flow">
+    <div class="phase-card browser">
+      <div class="phase-num">Phase 1</div>
+      <div class="phase-name">Lookup</div>
+      <p>Direct URL navigation or structured search. No exploratory browsing. Referrer may be blank or tool-generated.</p>
+    </div>
+    <div class="phase-card browser">
+      <div class="phase-num">Phase 2</div>
+      <div class="phase-name">Confirmation</div>
+      <p>Address confirmed, delivery time checked. No hover events. Minimal scroll. Sub-second transitions.</p>
+    </div>
+    <div class="phase-card browser">
+      <div class="phase-num">Phase 3</div>
+      <div class="phase-name">Selection</div>
+      <p>Items clicked directly via selector. No browsing of adjacent items. <code>isTrusted == false</code> on all click events. No scroll beyond necessary.</p>
+    </div>
+    <div class="phase-card browser">
+      <div class="phase-num">Phase 4</div>
+      <div class="phase-name">Handoff</div>
+      <p>Multi-second pause at MFA or payment page — waits for human approval or injects credentials. Strongest detectable signal in current data.</p>
+    </div>
+    <div class="phase-card browser">
+      <div class="phase-num">Phase 5</div>
+      <div class="phase-name">Completion</div>
+      <p>Order confirmed. Session ends immediately — no post-order browsing or review reading.</p>
+    </div>
+  </div>
+
+  <h3>4b — OS-Level Vision Automation (Computer Use, browser-use)</h3>
+  <p>These agents take screenshots and send them to a vision-language model, which outputs click coordinates. A real OS input event is then synthesized at those coordinates — so <code>isTrusted == true</code>.</p>
+
+  <div class="phase-label">Session phases — OS Vision Agent</div>
+  <div class="phase-flow">
+    <div class="phase-card vision">
+      <div class="phase-num">Phase 1</div>
+      <div class="phase-name">Lookup</div>
+      <p>Opens browser, navigates to site. May use search if address unknown. Cursor moves only to click targets.</p>
+    </div>
+    <div class="phase-card vision">
+      <div class="phase-num">Phase 2</div>
+      <div class="phase-name">Confirmation</div>
+      <p>Reads screen via VLM. Rhythmic inference pauses (2–8s) between actions. Clicks land at exact bounding-box centers.</p>
+    </div>
+    <div class="phase-card vision">
+      <div class="phase-num">Phase 3</div>
+      <div class="phase-name">Selection</div>
+      <p>Items selected by coordinate click. No hover before click. Linear scroll — no variable-velocity human scrolling. <code>isTrusted == true</code>.</p>
+    </div>
+    <div class="phase-card vision">
+      <div class="phase-num">Phase 4</div>
+      <div class="phase-name">Handoff</div>
+      <p>Pauses for human MFA approval or uses stored credentials. Inference pause pattern continues but may extend significantly.</p>
+    </div>
+    <div class="phase-card vision">
+      <div class="phase-num">Phase 5</div>
+      <div class="phase-name">Completion</div>
+      <p>Reads confirmation screen via VLM. Session ends or returns to idle. No post-order exploration.</p>
+    </div>
+  </div>
+
+  <h3>4c — Comparison: Browser Automation vs. OS Vision Agent vs. Human</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Signal</th>
+          <th>Browser Automation</th>
+          <th>OS Vision Agent</th>
+          <th>Human</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Scroll behavior</strong></td>
+          <td>Minimal, only as needed</td>
+          <td>Linear, no variable velocity</td>
+          <td>Variable — exploratory, reading</td>
+        </tr>
+        <tr>
+          <td><strong>Search usage</strong></td>
+          <td>Structured, direct — no typos</td>
+          <td>Structured; may type character-by-character</td>
+          <td>Exploratory, iterative, typos common</td>
+        </tr>
+        <tr>
+          <td><strong>Item selection</strong></td>
+          <td>Direct selector click</td>
+          <td>Bounding-box center coordinate</td>
+          <td>Variable — hover, compare, back-navigate</td>
+        </tr>
+        <tr>
+          <td><strong>Back-navigation</strong></td>
+          <td>Rare — near-zero</td>
+          <td>Rare — near-zero</td>
+          <td>Common — comparison shopping</td>
+        </tr>
+        <tr>
+          <td><strong>Dwell time</strong></td>
+          <td>Minimal per page</td>
+          <td>Rhythmic pauses (VLM inference)</td>
+          <td>Variable — reading, deciding</td>
+        </tr>
+        <tr>
+          <td><strong>Hover before click</strong></td>
+          <td>None</td>
+          <td>None — cursor jumps to target</td>
+          <td>Common — cursor used as reading guide</td>
+        </tr>
+        <tr>
+          <td><strong><code>isTrusted</code></strong></td>
+          <td><code>false</code> — synthetic DOM events</td>
+          <td><code>true</code> — real OS input events</td>
+          <td><code>true</code></td>
+        </tr>
+        <tr>
+          <td><strong>Steps to complete order</strong></td>
+          <td>Minimal — direct path</td>
+          <td>Minimal — direct path</td>
+          <td>More — exploration, comparison</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- §05 Ideal Detection Model -->
+<section class="section" id="s05">
+  <div class="section-eyebrow">Section 05</div>
+  <h2 class="section-title">Ideal Detection Model</h2>
+
+  <p>This section describes what detection would look like with full instrumentation. It is the target state — and the baseline against which the gap analysis (§06) is measured. No production model exists yet.</p>
+
+  <!-- Tier 1 -->
+  <div class="tier-block">
+    <div class="tier-header">
+      <span class="tier-badge t1">Tier 1 — Silver Bullets</span>
+      <span class="tier-title-text">Near-100% accuracy · zero spoofability</span>
+    </div>
+    <div class="signal-cards">
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">1a — <code>isTrusted == false</code></span>
+          <span class="signal-weight">45% model weight</span>
+        </div>
+        <p class="signal-desc">Every browser-automation click, keypress, and input event carries <code>isTrusted == false</code> because the event was not initiated by a real user action. This flag cannot be spoofed by page-level JavaScript — it is set by the browser's trusted event infrastructure. A single <code>isTrusted == false</code> on any interaction event is near-definitive evidence of browser-level automation.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> 0%</span>
+          <span><strong>Gap:</strong> Not currently emitted in Perseus</span>
+          <span><strong>Blind spot:</strong> OS-level vision agents — they synthesize real OS events, so <code>isTrusted == true</code></span>
+        </div>
+      </div>
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">1b — Dead-center click coordinates</span>
+          <span class="signal-weight">25% model weight</span>
+        </div>
+        <p class="signal-desc">Vision-language models locate UI elements by their visual bounding box and output the center coordinate. Real humans have motor variance — clicks land in a distribution around a target, not at its exact center. Repeated sessions with clicks clustering at precise bounding-box centers (±1px) across different devices and sessions is statistically impossible for humans.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> &lt;0.1%</span>
+          <span><strong>Gap:</strong> Click coordinates (<code>clientX</code>, <code>clientY</code>) not currently emitted</span>
+          <span><strong>Blind spot:</strong> UI-driven extensions that add their own variance</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tier 2 -->
+  <div class="tier-block">
+    <div class="tier-header">
+      <span class="tier-badge t2">Tier 2 — Biomechanical Footprints</span>
+      <span class="tier-title-text">High accuracy · difficult to mask without slowing the agent</span>
+    </div>
+    <div class="signal-cards">
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">2a — Absolute mouse stillness</span>
+          <span class="signal-weight">15% model weight</span>
+        </div>
+        <p class="signal-desc">During LLM inference pauses (the gap between receiving a screenshot and outputting the next action), the mouse cursor is completely stationary. Humans move the cursor constantly — resting it on text they're reading, drifting while thinking. Zero-variance mouse position over intervals &gt;500ms is a biomechanical impossibility for humans.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> &lt;1%</span>
+          <span><strong>Gap:</strong> Requires sampled <code>mousemove</code> stream — not currently emitted</span>
+        </div>
+      </div>
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">2b — Rhythmic inference pause pattern</span>
+          <span class="signal-weight">10% model weight</span>
+        </div>
+        <p class="signal-desc">Vision agents operate in a loop: screenshot → VLM inference (2–8s) → action. The inter-action interval has very low variance (σ &lt; 150ms) because the LLM processes at roughly constant speed for similar-complexity prompts. The signal is low variance, not absolute speed — a slow agent with consistent 6s pauses is still an agent. Available in existing data via <code>hit_timestamp</code>, though timing integrity is degraded by event batching.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> ~2%</span>
+          <span><strong>Gap:</strong> Sub-second timing degraded by batching and hit_number tie-breaks</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tier 3 -->
+  <div class="tier-block">
+    <div class="tier-header">
+      <span class="tier-badge t3">Tier 3 — Corroborative Patterns</span>
+      <span class="tier-title-text">High value in combination · not diagnostic alone</span>
+    </div>
+    <div class="signal-cards">
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">3a — Ghost cursor: missing hover trails</span>
+          <span class="signal-weight">3% model weight</span>
+        </div>
+        <p class="signal-desc">Humans use the cursor as a reading/thinking guide — it lingers on menu items being considered, tracks text being read, hovers before clicking. Agents move the cursor only to click targets, then stop. Absence of <code>mouseover</code> and <code>mouseenter</code> events between clicks ("ghost cursor") is a strong corroborating signal.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> Higher (touch devices have no hover)</span>
+          <span><strong>Gap:</strong> Hover events not currently emitted · desktop-only signal</span>
+        </div>
+      </div>
+      <div class="signal-card">
+        <div class="signal-card-head">
+          <span class="signal-name">3b — Missing input composition events</span>
+          <span class="signal-weight">2% model weight</span>
+        </div>
+        <p class="signal-desc">Browser automation injects text directly into input fields via <code>element.value = "..."</code> or synthetic keyboard events — bypassing the OS input composition pipeline that real keystrokes go through. Missing <code>compositionstart</code> / <code>compositionend</code> events alongside text input (especially in markets using non-Latin IME input) is a detectable fingerprint of injection.</p>
+        <div class="signal-meta">
+          <span><strong>FP risk:</strong> Medium (autofill also bypasses composition)</span>
+          <span><strong>Gap:</strong> Composition events not currently emitted</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Signal weighting summary</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Signal</th><th>Tier</th><th>Model weight</th><th>FP risk</th><th>Available today?</th></tr>
+      </thead>
+      <tbody>
+        <tr class="table-highlight"><td><code>isTrusted == false</code></td><td>1</td><td>45%</td><td>0%</td><td>No — needs instrumentation</td></tr>
+        <tr class="table-highlight"><td>Dead-center click coordinates</td><td>1</td><td>25%</td><td>&lt;0.1%</td><td>No — needs instrumentation</td></tr>
+        <tr><td>Absolute mouse stillness</td><td>2</td><td>15%</td><td>&lt;1%</td><td>No — needs instrumentation</td></tr>
+        <tr><td>Rhythmic inference pause</td><td>2</td><td>10%</td><td>~2%</td><td>Partially (timing degraded)</td></tr>
+        <tr><td>Ghost cursor / no hover</td><td>3</td><td>3%</td><td>Higher</td><td>No — needs instrumentation</td></tr>
+        <tr><td>Missing composition events</td><td>3</td><td>2%</td><td>Medium</td><td>No — needs instrumentation</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- §06 Data Reality & Gaps -->
+<section class="section" id="s06">
+  <div class="section-eyebrow">Section 06</div>
+  <h2 class="section-title">Data Reality &amp; Gaps</h2>
+
+  <h3>What we have today</h3>
+  <p>The primary data source is <code>fulfillment-dwh-production.curated_data_shared_coredata_tracking.perseus_events_pandora</code> — one row per frontend hit (web + app), schemaless. Partitioned on <code>partition_date</code>, clustered on <code>global_entity_id</code>, <code>platform</code>, <code>eventAction</code>. Always filter to <code>platform = 'Web'</code>.</p>
+
+  <div class="callout warning">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+      <div class="callout-title">~51% of web events are system telemetry</div>
+      A/B test participation, holdout group assignment, web vitals, impression events, and <code>virtualPageView</code> together make up roughly half the event volume. Behavioral features must be computed over the user-action whitelist only — never raw event counts.
+    </div>
+  </div>
+
+  <p>Available signals from Perseus today:</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Signal category</th><th>Available fields</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Identity</td><td><code>userId</code>, <code>clientId</code>, <code>session_key</code></td><td><code>userId</code> populated ~73% on FP_TW (logged-in sessions); <code>clientId</code> available for anonymous</td></tr>
+        <tr><td>Session structure</td><td>Event sequence, <code>hit_timestamp</code>, <code>hit_number</code></td><td>Sub-second timing degraded by batching; tie-breaks on <code>hit_number</code></td></tr>
+        <tr><td>Navigation</td><td><code>referrer</code>, <code>userReferrerInitial</code> on <code>shop_details.loaded</code></td><td>Referrer present on shop entry events</td></tr>
+        <tr><td>Scroll</td><td><code>scrollDepth</code> on scroll events</td><td>Present on scroll events; no velocity or direction</td></tr>
+        <tr><td>Conversion</td><td><code>transaction</code> event, <code>add_cart.clicked</code></td><td>Full funnel trackable from cart-add to order</td></tr>
+        <tr><td>Device fingerprint</td><td><code>ScreenResolution</code>, <code>Language</code></td><td>~100% populated; coarse but usable</td></tr>
+        <tr><td>UA string</td><td><code>userAgent</code></td><td>~70% populated on FP_TW; ~30% null (blind spot)</td></tr>
+        <tr><td>MFA / payment</td><td><code>mobile_verification.succeeded/failed</code>, payment events</td><td>Enables handoff-stall timing measurement</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What is missing — the gap</h3>
+  <p>A full 616-property scan of the tracking schema confirmed: none of the following exist in the current Perseus event stream. These are not sparse — they are entirely absent.</p>
+
+  <div class="limitation-list">
+    <div class="limitation-item">
+      <div class="lim-num">1</div>
+      <div class="lim-body">
+        <div class="lim-title"><code>isTrusted</code> on interaction events <span class="impact-badge high">Critical</span></div>
+        <div class="lim-desc">Cannot distinguish synthetic DOM events (browser automation) from genuine user input at the event level. This single gap prevents definitive browser-automation detection.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">2</div>
+      <div class="lim-body">
+        <div class="lim-title">Click coordinates (<code>clientX</code>, <code>clientY</code>) <span class="impact-badge high">Critical</span></div>
+        <div class="lim-desc">Cannot detect bounding-box center targeting — the primary OS vision agent fingerprint. Missing even from click events that do fire.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">3</div>
+      <div class="lim-body">
+        <div class="lim-title"><code>mousemove</code> stream <span class="impact-badge high">High</span></div>
+        <div class="lim-desc">Cannot detect zero-tremor mouse stillness during LLM inference pauses — a near-unique biomechanical fingerprint of vision agents.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">4</div>
+      <div class="lim-body">
+        <div class="lim-title"><code>mouseover</code> / hover events <span class="impact-badge medium">Medium</span></div>
+        <div class="lim-desc">Cannot detect the ghost-cursor pattern (agents don't hover; humans use cursor as reading guide). Desktop-only signal anyway.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">5</div>
+      <div class="lim-body">
+        <div class="lim-title">Keyboard composition events <span class="impact-badge medium">Medium</span></div>
+        <div class="lim-desc">Cannot detect string injection (browser automation bypasses OS input composition). Autofill also bypasses composition, raising FP risk.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">6</div>
+      <div class="lim-body">
+        <div class="lim-title">Sub-second timing integrity <span class="impact-badge medium">Medium</span></div>
+        <div class="lim-desc">Event batching and random <code>hit_number</code> tie-breaks degrade inter-event timing. The rhythmic inference pause signal (σ &lt; 150ms) cannot be measured reliably at this resolution.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">7</div>
+      <div class="lim-body">
+        <div class="lim-title">~30% null User Agent <span class="impact-badge medium">Medium</span></div>
+        <div class="lim-desc">UA-based detection has a structural blind spot: 30% of sessions have no UA string. Cannot determine if null-UA sessions are more or less likely to be agents without corroborating signals.</div>
+      </div>
+    </div>
+    <div class="limitation-item">
+      <div class="lim-num">8</div>
+      <div class="lim-body">
+        <div class="lim-title">No ground-truth labels <span class="impact-badge medium">Medium</span></div>
+        <div class="lim-desc">No existing bot/human labeling in the dataset. Detection starts fully unsupervised. Accuracy can only be estimated indirectly via weak-label anchoring (see §10).</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- §07 Instrumentation Roadmap -->
+<section class="section" id="s07">
+  <div class="section-eyebrow">Section 07</div>
+  <h2 class="section-title">Instrumentation Roadmap</h2>
+
+  <p>These additions to the Perseus event stream would unlock the signals described in §05. Ranked by detection ROI — the first two alone would close the largest gap and cover the full Type 2 surface with near-zero false-positive risk.</p>
+
+  <div class="callout success">
+    <span class="callout-icon">✅</span>
+    <div class="callout-body">
+      <div class="callout-title">Highest-ROI ask: two fields, full surface coverage</div>
+      Adding <code>isTrusted</code> to interaction events catches all browser automation. Adding <code>clientX</code>/<code>clientY</code> to click events catches OS vision agents. Together they cover the complete Type 2 detection surface at &lt;0.1% false-positive rate.
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>#</th><th>Addition</th><th>What it unlocks</th><th>Implementation cost</th><th>Detection ROI</th></tr>
+      </thead>
+      <tbody>
+        <tr class="table-highlight">
+          <td>1</td>
+          <td><code>isTrusted</code> on all interaction events (click, keydown, input)</td>
+          <td>Definitive browser-automation detection. Tier 1 signal. 0% FPR.</td>
+          <td>Low — one line per event handler</td>
+          <td>Critical</td>
+        </tr>
+        <tr class="table-highlight">
+          <td>2</td>
+          <td>Click coordinates (<code>clientX</code>, <code>clientY</code>, <code>target</code> bounding box)</td>
+          <td>Dead-center targeting detection for OS vision agents. Tier 1 signal.</td>
+          <td>Low — add to existing click event payload</td>
+          <td>Critical</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>Sampled <code>mousemove</code> stream (e.g., 1 sample / 100ms)</td>
+          <td>Zero-tremor stillness detection during inference pauses. Tier 2.</td>
+          <td>Medium — requires sampling + storage consideration</td>
+          <td>High</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td><code>mouseover</code> / <code>mouseenter</code> events on interactive elements</td>
+          <td>Ghost-cursor detection. Desktop only.</td>
+          <td>Medium — selective instrumentation needed</td>
+          <td>Medium</td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td>Keyboard composition events (<code>compositionstart</code>, <code>compositionend</code>)</td>
+          <td>String-injection detection for browser automation.</td>
+          <td>Low — add composition listeners</td>
+          <td>Medium</td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td><code>navigator.webdriver</code> flag (read at page load)</td>
+          <td>Headless browser detection. Easy to spoof but catches unsophisticated agents.</td>
+          <td>Low — read and emit once per session</td>
+          <td>Low-Medium</td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td>WAF / JA3 / JA4 TLS fingerprint</td>
+          <td>Network-layer browser fingerprint. Catches headless at infra level.</td>
+          <td>High — WAF configuration + pipeline work</td>
+          <td>Medium (Type 1 heavy)</td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td>IP / ASN intelligence (data-center range tagging)</td>
+          <td>Flags cloud-hosted agents. High FPR for VPN users.</td>
+          <td>Medium — IP enrichment pipeline</td>
+          <td>Low (corroborating only)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- §08 Detection Approach (Today) -->
+<section class="section" id="s08">
+  <div class="section-eyebrow">Section 08</div>
+  <h2 class="section-title">Detection Approach (Today)</h2>
+
+  <p>With existing Perseus data and no additional instrumentation, five behavioral signals are available. None is definitive alone — they must be combined into a session score. All flagged sessions go to an analysis queue; no blocking occurs.</p>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+      <div class="callout-title">Detection ceiling</div>
+      Browser automation is weakly detectable (no <code>isTrusted</code>, no click coordinates). OS-level vision agents are partially detectable via structural patterns. Returning logged-in agents are best detectable via per-user longitudinal baseline deviation.
+    </div>
+  </div>
+
+  <h3>Five signals, ranked by strength</h3>
+
+  <div class="signal-cards">
+    <div class="signal-card">
+      <div class="signal-card-head">
+        <span class="signal-name">Signal 1 — UA Heuristics</span>
+        <span class="signal-weight" style="background:#fee2e2;color:#b91c1c;">High confidence, low coverage</span>
+      </div>
+      <p class="signal-desc">Headless browser strings (<code>HeadlessChrome</code>, <code>Playwright</code>, <code>Selenium</code>), known bot UA patterns, or missing UA entirely. Immediate high-confidence flag when matched — but only catches unsophisticated agents that don't spoof UA. Sophisticated agents use a real browser profile.</p>
+      <div class="signal-meta">
+        <span><strong>Available:</strong> Yes (<code>userAgent</code> field)</span>
+        <span><strong>Caveat:</strong> 30% null UA is a blind spot — cannot distinguish agent from misconfigured client</span>
+      </div>
+    </div>
+
+    <div class="signal-card">
+      <div class="signal-card-head">
+        <span class="signal-name">Signal 2 — Phase 4 Handoff Stall</span>
+        <span class="signal-weight" style="background:#fef9c3;color:#854d0e;">Strongest behavioral signal</span>
+      </div>
+      <p class="signal-desc">Multi-second pause at MFA or payment page — the agent pauses to wait for human approval or to inject credentials. Measure time between last pre-payment event and first payment interaction. A stall of &gt;30s at this phase, when the same user has no such pause in historical sessions, is a strong positive indicator.</p>
+      <div class="signal-meta">
+        <span><strong>Available:</strong> Yes (via <code>mobile_verification</code> and payment events)</span>
+        <span><strong>Caveat:</strong> Also fired by genuinely distracted users; per-user baseline required to reduce FP</span>
+      </div>
+    </div>
+
+    <div class="signal-card">
+      <div class="signal-card-head">
+        <span class="signal-name">Signal 3 — Per-User Longitudinal Baseline Deviation</span>
+        <span class="signal-weight">Best lever for returning users</span>
+      </div>
+      <p class="signal-desc">Compare current session structure against the user's own 90-day history: steps-to-order ratio, scroll events per session, back-navigation frequency, time-per-page distribution, search usage rate. An agent session deviates sharply from a user's own baseline even when it looks plausible in absolute terms. This is the primary Type-2 detection lever for logged-in returning users.</p>
+      <div class="signal-meta">
+        <span><strong>Available:</strong> Yes — requires 90-day session history per <code>userId</code></span>
+        <span><strong>Caveat:</strong> Requires sufficient history; ineffective for new users or infrequent orderers</span>
+      </div>
+    </div>
+
+    <div class="signal-card">
+      <div class="signal-card-head">
+        <span class="signal-name">Signal 4 — Inference Pause Rhythm</span>
+        <span class="signal-weight">Moderate, noisy</span>
+      </div>
+      <p class="signal-desc">Low inter-action interval variance (σ &lt; 150ms) across multiple consecutive user actions within a session. Note: the signal is about variance, not absolute speed — a slow agent is still an agent if it pauses with clockwork regularity. Sub-second timing is degraded in current data due to event batching, making this signal noisy.</p>
+      <div class="signal-meta">
+        <span><strong>Available:</strong> Partially (timing degraded by batching)</span>
+        <span><strong>Caveat:</strong> Requires careful handling of batching artifacts before applying threshold</span>
+      </div>
+    </div>
+
+    <div class="signal-card">
+      <div class="signal-card-head">
+        <span class="signal-name">Signal 5 — Absence of Human Browsing Behavior</span>
+        <span class="signal-weight">Weak alone, corroborating</span>
+      </div>
+      <p class="signal-desc">Zero back-navigation, zero search iterations, no scroll events, no dwell on restaurant listing page, no hover events on desktop. Each individually is plausible for a determined human. In combination across an entire session — and especially when the user's own history shows these behaviors regularly — absence is informative. Asymmetric signal: human presence of these behaviors argues against agent; absence alone does not confirm agent.</p>
+      <div class="signal-meta">
+        <span><strong>Available:</strong> Yes</span>
+        <span><strong>Caveat:</strong> Never flag on absence alone — use only as a multiplier when other signals fire</span>
+      </div>
+    </div>
+  </div>
+
+  <h3>Combining signals into a session score</h3>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Confidence tier</th><th>Signal combination</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr class="conf-high">
+          <td><strong>High</strong></td>
+          <td>UA heuristic match — OR — Handoff stall + strong baseline deviation</td>
+          <td>Flag immediately; high-priority analysis queue</td>
+        </tr>
+        <tr class="conf-medium">
+          <td><strong>Medium</strong></td>
+          <td>Handoff stall alone (no history) — OR — Baseline deviation + inference pause rhythm</td>
+          <td>Flag; standard analysis queue</td>
+        </tr>
+        <tr class="conf-low">
+          <td><strong>Low</strong></td>
+          <td>Absence of human browsing + inference pause rhythm only</td>
+          <td>Log for aggregate analysis; do not flag individually</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- §09 Pilot Plan -->
+<section class="section" id="s09">
+  <div class="section-eyebrow">Section 09</div>
+  <h2 class="section-title">Pilot Plan</h2>
+
+  <h3>Pilot entities</h3>
+
+  <div class="pilot-grid">
+    <div class="pilot-card">
+      <div class="entity-id">FP_SG</div>
+      <div class="entity-name">foodpanda Singapore</div>
+      <p>Highest expected agent prevalence — Singapore has the highest concentration of AI-native early adopters across Pandora markets. Primary entity for initial signal validation.</p>
+    </div>
+    <div class="pilot-card">
+      <div class="entity-id">YS_TR</div>
+      <div class="entity-name">Yemeksepeti — Turkey</div>
+      <p>Web-heavy market with high order volume — provides depth for per-user longitudinal history (Signal 3). Note: YS_TR is a separate brand; verify the event whitelist transfers before applying results.</p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+      <div class="callout-title">FP_TW retained as comparison baseline</div>
+      Taiwan (foodpanda) has already been field-population measured (82k sessions/day, 5.86M events). It serves as the known-baseline entity against which FP_SG and YS_TR signal rates are compared. Excluded from the active pilot.
+    </div>
+  </div>
+
+  <h3>Pre-build checks required</h3>
+  <p>These checks must pass before any pilot queries are run in production. They confirm that the data foundations are sound.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Check</th><th>What to verify</th><th>Why it matters</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Web session volume</strong></td>
+          <td>Daily web session and event counts for FP_SG and YS_TR</td>
+          <td>Confirms sufficient volume for signal measurement; validates entity filter</td>
+        </tr>
+        <tr>
+          <td><strong>Field population</strong></td>
+          <td><code>userAgent</code>, <code>userId</code>, <code>ScreenResolution</code> null rates per entity</td>
+          <td>UA blind-spot size and identity join rate vary by entity; must be measured, not assumed</td>
+        </tr>
+        <tr>
+          <td><strong>Per-user history depth</strong></td>
+          <td>Sessions per <code>userId</code> over 30–90 days for FP_SG and YS_TR</td>
+          <td>Signal 3 (baseline deviation) requires sufficient history; entities with low returning-user rates may not support it</td>
+        </tr>
+        <tr>
+          <td><strong>YS_TR event vocabulary</strong></td>
+          <td>Top events for YS_TR web vs. the user-action whitelist defined for FP entities</td>
+          <td>YS_TR is a different brand — event names may differ. Whitelist must be re-validated before applying behavioral features</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Pilot success criteria</h3>
+  <p>These are exploratory criteria for the feasibility phase — signal validation, not production model accuracy.</p>
+  <ol>
+    <li><strong>UA heuristics:</strong> Produce a plausible non-zero headless/bot UA count in FP_SG and YS_TR without obviously over-triggering on legitimate traffic.</li>
+    <li><strong>Handoff stall:</strong> Profile the distribution of Phase 4 stall durations. Identify whether a bimodal distribution (short human stalls, long agent stalls) exists.</li>
+    <li><strong>Signal 3 feasibility:</strong> Confirm that enough <code>userId</code>-linked sessions exist per user over 90 days to compute a meaningful baseline (target: &gt;50% of orderers have ≥5 historical sessions).</li>
+    <li><strong>YS_TR vocabulary:</strong> Verify that YS_TR top web events map to the user-action whitelist with ≥80% coverage before investing in YS_TR-specific analysis.</li>
+    <li><strong>At least one confirmed Type 2 session:</strong> Identify and manually review at least one session that scores High-confidence under the session scoring approach, with behavioral annotation confirming agent-like characteristics.</li>
+  </ol>
+</section>
+
+<!-- §10 Validation & Accuracy -->
+<section class="section" id="s10">
+  <div class="section-eyebrow">Section 10</div>
+  <h2 class="section-title">Validation &amp; Accuracy</h2>
+
+  <h3>The ground-truth problem</h3>
+  <p>There are no bot/human labels in our dataset. No session is marked "confirmed agent" or "confirmed human." Detection therefore starts fully unsupervised. Accuracy cannot be measured directly — it can only be estimated indirectly through weak-label anchoring.</p>
+
+  <h3>Weak-label anchoring</h3>
+  <p>Two sets of sessions can serve as approximate ground truth without labeling:</p>
+
+  <p><strong>High-confidence positives (likely agents):</strong></p>
+  <ul>
+    <li>Sessions with declared-bot UA strings (Playwright, HeadlessChrome, Selenium)</li>
+    <li>Tenured users (≥20 past orders) with a sharp handoff stall combined with strong baseline deviation in the same session</li>
+    <li>Impossible-velocity patterns: order completion in under 90 seconds from first page load</li>
+  </ul>
+
+  <p><strong>High-confidence negatives (likely humans):</strong></p>
+  <ul>
+    <li>Sessions with rich exploratory behavior: multiple back-navigations, search iterations, restaurant list dwell &gt;60s</li>
+    <li>Sessions with stable device fingerprint across many sessions and typical inter-event timing variance</li>
+    <li>Mobile sessions (touch input, no desktop hover, natural scroll velocity)</li>
+  </ul>
+
+  <h3>Precision vs. recall for Type 2</h3>
+  <p>For this measurement objective, <strong>recall matters more than precision.</strong></p>
+  <ul>
+    <li><strong>False negative cost:</strong> We miss an agent session and undercount prevalence. We make a product strategy decision with incomplete information.</li>
+    <li><strong>False positive cost:</strong> We study a human session in the analysis queue. The operational cost is near-zero since we are not blocking.</li>
+  </ul>
+  <p>Conservative flagging thresholds are appropriate. Over-flagging slightly is preferable to under-flagging when the response is study, not enforcement.</p>
+
+  <h3>Accuracy ceiling with current data</h3>
+  <div class="callout danger">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+      <div class="callout-title">Irreducible false-negative rate</div>
+      Sophisticated Type 2 agents that use a real browser profile, add realistic timing jitter, browse a few extra pages, and avoid headless UA strings are not detectable with current data. This is not a modeling problem — it is an instrumentation problem. The behavioral model represents the practical accuracy ceiling for existing data. The only path to better accuracy is adding <code>isTrusted</code> and click coordinates.
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Agent type</th><th>Detectable today?</th><th>Path to full detection</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Browser automation (unsophisticated — headless UA)</td>
+          <td>Yes — UA heuristic</td>
+          <td>Already detectable</td>
+        </tr>
+        <tr>
+          <td>Browser automation (real browser profile)</td>
+          <td>Weakly — handoff stall + baseline deviation</td>
+          <td>Add <code>isTrusted</code> to interaction events</td>
+        </tr>
+        <tr>
+          <td>OS-level vision agent (returning user)</td>
+          <td>Partially — baseline deviation + handoff stall</td>
+          <td>Add click coordinates (<code>clientX</code>, <code>clientY</code>)</td>
+        </tr>
+        <tr>
+          <td>OS-level vision agent (new/anonymous user)</td>
+          <td>Weakly — inference pause rhythm only</td>
+          <td>Add click coordinates + mousemove stream</td>
+        </tr>
+        <tr>
+          <td>Extension-based agent (API-driven, not DOM)</td>
+          <td>Not detectable</td>
+          <td>Requires network-layer or API monitoring</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<script>
+// IntersectionObserver — highlight active TOC link as user scrolls
+const sections = document.querySelectorAll('.section[id]');
+const navLinks  = document.querySelectorAll('#toc a');
+const intersecting = new Set();
+
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) intersecting.add(entry.target);
+    else intersecting.delete(entry.target);
+  });
+  if (intersecting.size === 0) return;
+  const topmost = [...sections].find(s => intersecting.has(s));
+  navLinks.forEach(a => {
+    a.classList.remove('active');
+    a.removeAttribute('aria-current');
+  });
+  const active = document.querySelector(`#toc a[href="#${topmost.id}"]`);
+  if (active) {
+    active.classList.add('active');
+    active.setAttribute('aria-current', 'location');
+  }
+}, { rootMargin: '-10% 0px -80% 0px' });
+
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
